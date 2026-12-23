@@ -33,6 +33,14 @@ button{background:#17212b;border:1px solid #5d7686;border-radius:4px;box-shadow:
 <button class="b" id="dash">閃避</button><button class="b" id="skill">技能</button><button class="b" id="fire">射擊</button><button class="b" id="sw">換槍</button><button class="b" id="pause">Ⅱ</button>
 <div id="ui"></div><div id="rot">請將手機轉為橫向遊玩 ↻</div>
 <script>
+/* ===== 雲端設定區（Supabase）=====
+ 填入專案資訊後即可啟用雲端登入與存檔。只可放 anon（公開）金鑰，絕對不要放 service_role。
+ 資料表（在 Supabase SQL Editor 執行一次）：
+   create table game_saves(player_id uuid primary key references auth.users(id) on delete cascade, data jsonb not null, updated_at bigint);
+   alter table game_saves enable row level security;
+   create policy "own save" on game_saves for all using (auth.uid()=player_id) with check (auth.uid()=player_id);
+ DEV_MOCK_LOGIN：true 時「Google登入」會建立測試帳號並把雲端存檔模擬存在本機，方便先測介面；正式串接時改成 false。 */
+const CLOUD_CONFIG={SUPABASE_URL:'',SUPABASE_ANON_KEY:'',TABLE:'game_saves',REDIRECT_URL:'',DEV_MOCK_LOGIN:true};
 const $=s=>document.querySelector(s),cv=$('#c'),g=cv.getContext('2d'),ui=$('#ui');
 /* ===== 數值資料 ===== */
 const W=720,H=360;
@@ -101,7 +109,7 @@ for(const o of E)if(o!=e&&o!=boss){const q=Math.hypot(o.x-e.x,o.y-e.y);if(q&&q<e
 if(d<e.r+P.r)damage(e==boss?20:12)}
 for(const b of B){b.life-=dt;if(b.home&&E[0]){const t=E[0],a=Math.atan2(t.y-b.y,t.x-b.x);b.vx+=(Math.cos(a)*300-b.vx)*dt*5;b.vy+=(Math.sin(a)*300-b.vy)*dt*5}
 b.x+=b.vx*dt;b.y+=b.vy*dt;
-if(b.x<0||b.x>W||b.y<0||b.y>H){if(b.bo-->0){if(b.x<0||b.x>W)b.vx*=-1;else b.vy*=-1;b.x=Math.max(0,Math.min(W,b.x));b.y=Math.max(0,Math.min(H,b.y))}else b.life=0}
+if(b.x<0||b.x>W||b.y<0||b.y>H){if(b.bo-->0){if(b.x<0||b.x>W)b.vx*=-1;else b.vy*=-1;b.x=Math.max(0,Math.min(W,b.x));b.y=Math.max(0,Math.min(H,b.y));if(b.mine){b.hit=new Set;b.life+=.5;b.dmg*=1.15;b.rb=1;FX.push({x:b.x,y:b.y,vx:rnd(-60,60),vy:rnd(-60,60),l:.25,c:'#fff'})}}else b.life=0}
 if(b.mine){for(const e of E)if(b.life>0&&e.hp>0&&!b.hit.has(e)&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+b.r){b.hit.add(e);const front=e.t=='shield'&&(P.x-e.x)*b.vx+(P.y-e.y)*b.vy<0;hurt(e,b.dmg*(Math.random()<P.crit?2:1)*(front?.4:1));if(e.t!='boss'&&e.t!='elite'){e.x+=b.vx*.012;e.y+=b.vy*.012}if(b.pi--<=0)b.life=0}}
 else if(Math.hypot(P.x-b.x,P.y-b.y)<P.r+b.r-2){damage(b.dmg);b.life=0}}
 B=B.filter(b=>b.life>0);
@@ -200,9 +208,9 @@ const resume=()=>{state='play';ui.style.display='none'};
 function build(){const at=(x,y)=>M.find(r=>r.gx==x&&r.gy==y);
 const add=(from,dirs,type)=>{const k=dirs.filter(k=>!at(from.gx+DIR[k][0],from.gy+DIR[k][1]));if(!k.length)return;const d=k[Math.random()*k.length|0],v=DIR[d],r={gx:from.gx+v[0],gy:from.gy+v[1],type,n:{},i:M.length};from.n[d]=r;r.n[v[2]]=from;r.done=!['fight','elite','boss'].includes(type);M.push(r);return r};
 M=[{gx:0,gy:0,type:'start',done:1,seen:1,n:{},i:0}];const path=[M[0]];
-for(const t of(P.lv?['elite','boss']:['fight','fight']))path.push(add(path[path.length-1],['r','r','u','d'],t)||add(path[path.length-1],['r'],t));
+for(const t of(P.lv?['elite','boss']:['fight','fight','exit']))path.push(add(path[path.length-1],['r','r','u','d'],t)||add(path[path.length-1],['r'],t));
 for(const t of['chest','shop','spring','echo'])for(let j=0;j<20;j++)if(add(path[Math.random()*(P.lv?2:3)|0],['u','d','l','r'],t))break;
-for(const r of M)r.obj={chest:'chest',shop:'shop',spring:'spring',echo:'echo',start:'echo0'}[r.type];C=M[0]}
+for(const r of M)r.obj={chest:'chest',shop:'shop',spring:'spring',echo:'echo',start:'echo0',exit:'portal'}[r.type];C=M[0]}
 enter=function(){build();E=[];B=[];D=[];FX=[];boss=null;clearInput();room=(room>>2)*4;P.x=P.lx=360;P.y=P.ly=250;msg=ZONE[room>>2][0]+'｜探索裂隙';msgT=2.5;resume()};
 function ok(x,y){if(x>=11&&x<=W-11&&y>=11&&y<=H-11)return 1;if(E.length)return 0;const mx=y>=141&&y<=219,my=x>=311&&x<=409;
 return C.n.r&&mx&&x>W-20&&x<CW+20||C.n.l&&mx&&x<20&&x>-200||C.n.d&&my&&y>H-20&&y<RH+20||C.n.u&&my&&y<20&&y>-200}
@@ -285,10 +293,10 @@ for(let k=0;k<2+(i>>1);k++)foe(pool[Math.random()*pool.length|0]);if(i&&C.type==
 for(const e of E)e.x=P.x>360?rnd(60,320):rnd(400,660);if(C.waves>1){msg=`第 ${C.wave} / ${C.waves} 波`;msgT=1.2}}
 const _fight=fight;fight=function(){if(C.type=='boss')return _fight();C.on=1;C.wave=1;C.waves=(room>>2)*2+P.lv<3?1:2;wave()};
 const _clear=clear;clear=function(){if(C.done||!C.on)return;if(C.type=='boss'){_clear();if(C.obj=='portal')dropTalent();return}if(C.wave<C.waves){C.wave++;return wave()}
-C.done=1;if(!P.lv&&M.every(r=>r.done)){C.obj='portal';dropTalent()}else if(C.type=='elite')C.obj='chest';msg='清場完成！';msgT=1.5};
+C.done=1;if(C.type=='elite')C.obj='chest';msg='清場完成！';msgT=1.5};
 const _enter=enter;enter=function(){_enter();msg=`${(room>>2)+1}-${P.lv+1}　${ZONE[room>>2][0]}`};
 const _use=use;use=function(o){if(o!='portal')return _use(o);const z=room>>2,go=()=>{if(!P.lv){P.lv=1;enter()}else{P.lv=0;room=(z+1)*4;unlock(z==0?'z2':'z3');story(ZS[z+1],enter)}};
-if(C.items){msg='請先選一項天賦';msgT=1.2;return}warp(go)};
+if(C.items){msg='請先選一項天賦';msgT=1.2;return}dlg([['傳送門','前方的光門不斷旋轉。要進入下一個區域嗎？']],null,[['進入',()=>warp(go)],['再等等',resume]])};
 const _fe=foeArt;foeArt=function(e){_fe(e);if(['shoot','turret','elite'].includes(e.t)&&e.cd<.4){g.fillStyle='#ffea00';g.font='bold 18px sans-serif';g.textAlign='center';g.fillText('!',e.x,e.y-e.r-10)}};
 const _draw=draw;draw=function(){_draw();const play=state!='menu'&&!!C;for(const id of['dash','skill','fire','sw'])$('#'+id).style.display=play&&phone()?'':'none';
 if(play){g.fillStyle='#fff';g.font='10px sans-serif';g.textAlign='left';g.fillText('副武器：'+WP[P.w2][0],50,104)}};
@@ -525,9 +533,9 @@ function drawBullets(){for(const b of B){if(!b.mine){if(b.arrow)arrowDraw(b);els
 if(k=='rifle'){box(-8,-r*.5,16,r,'#ffd166');box(2,-r*.3,8,r*.6,'#fff')}else if(k=='rail'){box(-16,-2,32,4,'#ff6bd6');box(-6,-1,16,2,'#fff')}else if(k=='lance')poly('#b9a7ff',-10,-3,8,0,-10,3);
 else if(k=='shot'||k=='scatter')circ(0,0,r*.8,k=='shot'?'#ff8a5c':'#ff5a4a');else if(k=='arc'){g.strokeStyle='#dff8ff';g.lineWidth=2;g.beginPath();g.moveTo(-6,0);g.lineTo(-2,-3);g.lineTo(2,3);g.lineTo(6,0);g.stroke()}
 else if(k=='hive'){circ(0,0,r,'#c7f464');circ(-6,0,r*.6,'#c7f46488')}else if(k=='drone'){circ(0,0,r*.9,'#fff');circ(0,0,r*1.6,'#ffffff44')}else if(k=='blade'){g.rotate(performance.now()/60);g.strokeStyle='#5ce1c6';g.lineWidth=4;g.beginPath();g.arc(0,0,r*1.2,.6,3.6);g.stroke()}
-else if(k=='grenade'){circ(0,0,r,'#6b8a3a');circ(r*.6,-r*.6,2,'#ffb02e')}else if(k=='echo'){g.strokeStyle='#c99bff';g.lineWidth=2;g.beginPath();g.arc(0,0,r*1.2,0,7);g.stroke();circ(0,0,2,'#fff')}else{circ(0,0,r,'#aef9ff');circ(-5,0,r*.6,'#aef9ff66')}g.restore()}g.lineWidth=1}
+else if(k=='grenade'){circ(0,0,r,'#6b8a3a');circ(r*.6,-r*.6,2,'#ffb02e')}else if(k=='echo'){g.strokeStyle='#c99bff';g.lineWidth=2;g.beginPath();g.arc(0,0,r*1.2,0,7);g.stroke();circ(0,0,2,'#fff')}else{circ(0,0,r,'#aef9ff');circ(-5,0,r*.6,'#aef9ff66')}if(b.rb){g.strokeStyle='#fff';g.globalAlpha=.6;g.beginPath();g.arc(0,0,r*1.8,0,7);g.stroke();g.globalAlpha=1}g.restore()}g.lineWidth=1}
 /* 結算：滾輪式逐項列出 */
-function result(w){state='end';const a=RUN?RUN.ach:[],rows=[['造成傷害',Math.round(RUN?RUN.dmg:0)],['擊殺怪物',RUN?RUN.kills:0],['掉落金幣',RUN?RUN.gold:0],['獲得核心',RC],['解鎖成就',a.length],...a.map(k=>[ACH[k][0],ACH[k][1],1])];
+function result(w){state='end';const a=RUN?RUN.ach:[],rows=[['造成傷害',Math.round(RUN?RUN.dmg:0)],['擊殺怪物',RUN?RUN.kills:0],['掉落金幣',RUN?RUN.gold:0],['獲得核心',RC],['本局分數',RUN?RUN.score||0:0],['歷史最高',S.high||0],['解鎖成就',a.length],...a.map(k=>[ACH[k][0],ACH[k][1],1])];
 panel(`<h2>${w?'裂隙封閉，任務成功！':'你倒下了'}</h2><p>抵達 ${(room>>2)+1}-${P.lv+1}</p><div id="roll" style="height:min(46vh,260px);overflow-y:hidden;touch-action:pan-y;margin:8px auto;max-width:360px;-webkit-mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)"><div id="rl" style="padding:80px 0"></div></div>`,[]);
 const rl=$('#rl'),ro=$('#roll');let i=0;const iv=setInterval(()=>{if(state!='end'){clearInterval(iv);return}if(i>=rows.length){clearInterval(iv);ro.style.overflowY='auto';ro.style.webkitMaskImage=ro.style.maskImage='none';const hn=document.createElement('p');hn.textContent='可上下滑動查看，確認後再離開';ui.insertBefore(hn,ui.lastChild);for(const[t,f]of[['再來一局',()=>start(P.c)],['回主畫面',menu]]){const b=document.createElement('button');b.textContent=t;b.onclick=f;ui.lastChild.append(b)}return}
 const[n,v,isA]=rows[i++],d=document.createElement('div');d.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid #fff2;font-size:16px;opacity:0;transition:opacity .3s';d.innerHTML=isA?`<span>${ic('trophy')} ${n}</span><small>${v}</small>`:`<span>${n}</span><b>0</b>`;rl.append(d);requestAnimationFrame(()=>d.style.opacity=1);beep(700+i*40,.08,.04);
@@ -541,7 +549,7 @@ const _s15=start;start=function(i){HUB=1;HUBSKIP=1;_s15(i);HUBSKIP=0};
 const _en15=enter;enter=function(){if(HUB){HUB=0;return hubEnter()}return _en15()};
 function hubEnter(){M=[{gx:0,gy:0,type:'hub',done:1,seen:1,n:{},i:0,obj:'hubportal'}];C=M[0];E=[];B=[];D=[];FX=[];boss=null;clearInput();room=0;P.lv=0;P.x=P.lx=360;P.y=P.ly=270;P.inv=1;
 const spots=[[110,110],[110,250],[610,110],[610,250],[360,60]];HUBN=CH.map((c,i)=>i).filter(i=>i!=P.c).map((i,k)=>({i,x:spots[k][0],y:spots[k][1],r:1}));msg='起始營地｜和夥伴聊聊，準備好就走進傳送門';msgT=4;resume()}
-function launch(){warp(()=>story(INTRO[P.c],()=>{tut=0;tx=0;_en15()}))}
+function launch(){dlg([['傳送門','準備好了嗎？走進去，就沒有回頭路。']],null,[['出發',()=>warp(()=>story(INTRO[P.c],()=>{tut=0;tx=0;_en15();cpSave()}))],['再準備一下',resume]])}
 const _use15=use;use=function(o){if(o=='hubportal')return launch();_use15(o)};
 const _pr15=prop;prop=function(o){_pr15(o=='hubportal'?'portal':o)};
 function talk(n){state='story';const c=CH[n.i],ls=INTRO[n.i].slice(1);story(ls.length?ls:[[c.n,c.d]],()=>panel(`<h2>${c.n}</h2><p>${c.d}</p>`,S.un[n.i]?[['切換成 '+c.n,()=>start(n.i)],['取消',resume]]:[[`解鎖（${c.cost} 核心，你有 ${S.cores}）`,()=>{if(S.cores>=c.cost){S.cores-=c.cost;S.un[n.i]=1;save();msg=c.n+' 已解鎖，可切換';msgT=2}resume()}],['取消',resume]]))}
@@ -668,5 +676,76 @@ const fx=bt(S.stkFix?'搖桿：固定位置':'搖桿：跟隨手指',()=>{S.stkF
 bt('重設',()=>{S.lay={};S.stk=null;S.bs=1;S.size=55;S.stkFix=0;S.vol=1;ov.remove();layoutEditor(back)});bt('完成',()=>{ov.remove();save();applyLay();back()})}
 const _st18=settings;settings=function(back){_st18(back);const b=document.createElement('button');b.textContent='介面配置（拖動調整）';b.onclick=()=>layoutEditor(()=>settings(back));ui.lastChild.append(b)};
 const _d18=draw;draw=function(){_d18();if(state=='play'&&phone()&&S.stkFix&&!sticks.m){const J=S.stk||{x:.18,y:.7};g.globalAlpha=.18;circ(J.x*innerWidth,J.y*innerHeight,S.size,'#fff');g.globalAlpha=1}};
+/* ===== 第九版：路線圖示、探索成就、登入與雲端存檔架構 ===== */
+Object.assign(IC,{skull:'<path fill="#e8e4d8" d="M12 2C7 2 4 6 4 10c0 3 1 5 3 6v4h10v-4c2-1 3-3 3-6 0-4-3-8-8-8z"/><circle cx="9" cy="10" r="2.3" fill="#111"/><circle cx="15" cy="10" r="2.3" fill="#111"/>',chest:'<rect x="3" y="9" width="18" height="11" rx="2" fill="#a86a2c"/><path fill="#d28b3c" d="M3 9a9 6 0 0118 0z"/><rect x="10.5" y="11" width="3" height="4" fill="#ffd34d"/>',portal:'<ellipse cx="12" cy="12" rx="8" ry="10" fill="#8e7bff"/><ellipse cx="12" cy="12" rx="5" ry="7" fill="#5ce1c6"/><ellipse cx="12" cy="12" rx="2" ry="3.5" fill="#fff"/>'});
+Object.assign(ACH,{explorer:['地圖探索家','造訪一個關卡中的每一個房間',15],cartographer:['全境製圖師','完整探索 6 個關卡的所有房間',40]});
+const MI={boss:'skull',shop:'bag',chest:'chest',spring:'heart',exit:'portal',echo:'moon'};
+minimap=function(){const x=innerWidth/2+40,y=34;g.fillStyle='#0b1220b0';g.fillRect(x-80,6,160,64);g.save();g.beginPath();g.rect(x-80,6,160,64);g.clip();
+for(const r of M){const adj=Object.values(r.n).some(n=>n.seen);if(!r.seen&&!adj)continue;const X=x+(r.gx-C.gx)*26,Y=y+(r.gy-C.gy)*20;if(r.n.r)box(X+9,Y-1,8,2,'#889');if(r.n.d)box(X-1,Y+7,2,6,'#889');box(X-10,Y-7,20,14,r==C?'#d8f5ee':r.seen?'#3fae98':'#444c66');
+const n=MI[r.type];if(n&&(r.seen||['boss','shop','chest','exit'].includes(r.type))){g.globalAlpha=r.seen?1:.75;dI(n,X,Y,12);g.globalAlpha=1}}g.restore()};
+const _u19=update;update=function(dt){_u19(dt);if(state=='play'&&C&&M.length>1){if(C.type=='exit'&&!C.tal){C.tal=1;dropTalent()}if(!M.full&&M.every(r=>r.seen)){M.full=1;unlock('explorer');S.stat.full=(S.stat.full||0)+1;if(S.stat.full>=6)unlock('cartographer');save()}}};
+/* --- 提示訊息 --- */
+const nEl=document.createElement('div');nEl.style.cssText='position:fixed;left:50%;top:12px;transform:translate(-50%,-160%);z-index:9;padding:8px 16px;border-radius:6px;font-size:14px;transition:transform .3s;max-width:90vw;pointer-events:none;color:#fff;border:1px solid #fff4';document.body.append(nEl);let nT=0;
+function notice(t,kind){nEl.textContent=t;nEl.style.background=kind=='err'?'#6b2a2a':kind=='ok'?'#2a5a3f':'#2a3f5a';nEl.style.transform='translate(-50%,0)';clearTimeout(nT);nT=setTimeout(()=>nEl.style.transform='translate(-50%,-160%)',3400)}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* --- 存檔資料結構與工具 --- */
+const SAVE_VERSION=1,UPK=['max','sp','rate','crit','pierce','bounce','cdm','mag','dm','dmg','am','emax'];
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return 1}catch(e){return 0}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const AUTH={user:null,chosen:0,token:null,dirty:0,busy:0};
+function gid(){let id=ls.get('rift_guest_id');if(!id){id='guest-'+Math.random().toString(36).slice(2,10);ls.set('rift_guest_id',id)}return id}
+function resetProgress(){Object.assign(S,{cores:0,un:[1,0,0,0,0,0],ach:{},stat:{kill:0,room:0},wear:{hat:0,cape:0,pet:0,gear:0},seen:{},high:0,cp:null,vit:0})}
+function buildSave(asGuest){const u=asGuest?null:AUTH.user,cp=S.cp||null;return{version:SAVE_VERSION,playerId:u?u.id:gid(),nickname:u?u.name:'訪客',avatar:u?u.avatar||'':'',gold:cp?cp.gold:0,mana:cp?cp.mana:0,cores:S.cores||0,achievements:Object.keys(S.ach||{}),progress:cp?{zone:cp.zone,level:cp.level,char:cp.char}:null,checkpoint:cp,attachments:cp?cp.att||{}:{},highScore:S.high||0,unlocks:{chars:S.un,wear:S.wear,seen:S.seen,vit:S.vit||0},stats:S.stat,updatedAt:Date.now()}}
+function migrateSave(r){if(!r||typeof r!='object')throw Error('存檔格式錯誤');r={...r};if(!r.version)r.version=1;return r}
+function applySave(r){r=migrateSave(r);S.cores=r.cores??0;S.ach=Object.fromEntries((r.achievements||[]).map(k=>[k,1]));S.high=r.highScore||0;S.stat={kill:0,room:0,...(r.stats||{})};const u=r.unlocks||{};S.un=(u.chars||[1,0,0]).concat([0,0,0,0,0,0]).slice(0,6);S.un[0]=1;S.wear={hat:0,cape:0,pet:0,gear:0,...(u.wear||{})};S.wear.pet=0;S.seen=u.seen||{};S.vit=u.vit||0;S.cp=r.checkpoint||null;HC={};save()}
+const maxObj=(a,b)=>{const o={...a};for(const k in b)o[k]=Math.max(o[k]||0,b[k]||0);return o};
+function mergeSaves(a,b){if(!a)return b;if(!b)return a;const nw=(a.updatedAt||0)>=(b.updatedAt||0)?a:b,ca=a.unlocks?.chars||[],cb=b.unlocks?.chars||[];return{...nw,cores:Math.max(a.cores||0,b.cores||0),achievements:[...new Set([...(a.achievements||[]),...(b.achievements||[])])],highScore:Math.max(a.highScore||0,b.highScore||0),stats:maxObj(a.stats,b.stats),unlocks:{chars:[0,1,2,3,4,5].map(i=>ca[i]||cb[i]?1:0),wear:nw.unlocks?.wear||{},seen:{...(a.unlocks?.seen||{}),...(b.unlocks?.seen||{})},vit:Math.max(a.unlocks?.vit||0,b.unlocks?.vit||0)},updatedAt:Date.now()}}
+/* --- 雲端後端：模擬（本機）與 Supabase REST --- */
+const MOCK={async get(id){const v=ls.get('rift_cloud_'+id);return v?JSON.parse(v):null},async put(id,rec){ls.set('rift_cloud_'+id,JSON.stringify(rec))},async del(id){ls.del('rift_cloud_'+id)}};
+const SBU=()=>CLOUD_CONFIG.SUPABASE_URL.replace(/\/$/,'');
+const SB={ok:()=>!!(CLOUD_CONFIG.SUPABASE_URL&&CLOUD_CONFIG.SUPABASE_ANON_KEY),
+h(){return{apikey:CLOUD_CONFIG.SUPABASE_ANON_KEY,Authorization:'Bearer '+(AUTH.token||CLOUD_CONFIG.SUPABASE_ANON_KEY),'Content-Type':'application/json'}},
+signIn(){location.href=SBU()+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(CLOUD_CONFIG.REDIRECT_URL||location.href.split('#')[0])},
+async parseHash(){const h=new URLSearchParams(location.hash.slice(1)),t=h.get('access_token');if(!t)return null;history.replaceState(null,'',location.pathname+location.search);AUTH.token=t;ls.set('rift_token',JSON.stringify({t,exp:Date.now()+(+h.get('expires_in')||3600)*1000}));return this.user()},
+async user(){const r=await fetch(SBU()+'/auth/v1/user',{headers:this.h()});if(!r.ok)throw Error('驗證失敗 '+r.status);const u=await r.json(),m=u.user_metadata||{};return{id:u.id,name:m.full_name||m.name||u.email||'玩家',avatar:m.avatar_url||m.picture||''}},
+async get(id){const r=await fetch(`${SBU()}/rest/v1/${CLOUD_CONFIG.TABLE}?player_id=eq.${id}&select=data`,{headers:this.h()});if(!r.ok)throw Error('讀取失敗 '+r.status);const a=await r.json();return a[0]?a[0].data:null},
+async put(id,rec){const r=await fetch(`${SBU()}/rest/v1/${CLOUD_CONFIG.TABLE}?on_conflict=player_id`,{method:'POST',headers:{...this.h(),Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({player_id:id,data:rec,updated_at:rec.updatedAt})});if(!r.ok)throw Error('寫入失敗 '+r.status)},
+async del(id){const r=await fetch(`${SBU()}/rest/v1/${CLOUD_CONFIG.TABLE}?player_id=eq.${id}`,{method:'DELETE',headers:this.h()});if(!r.ok)throw Error('刪除失敗 '+r.status)}};
+const cloud=()=>AUTH.user&&AUTH.user.mock?MOCK:SB;
+async function net(f){if(navigator.onLine===false)throw Error('目前離線');return f()}
+/* --- 存檔函式 --- */
+async function saveGame(reason,manual){const rec=buildSave();ls.set('rift_save_'+rec.playerId,JSON.stringify(rec));if(!AUTH.user){if(manual)notice('已存到本機（訪客）','ok');return rec}
+try{await net(()=>cloud().put(rec.playerId,rec));AUTH.dirty=0;if(manual)notice('已存檔到雲端','ok')}catch(e){AUTH.dirty=1;notice((e.message=='目前離線'?'目前離線':'雲端存檔失敗')+'，已先存到本機','err')}return rec}
+async function loadGame(manual){let rec=null;if(AUTH.user)try{rec=await net(()=>cloud().get(AUTH.user.id))}catch(e){notice('讀取雲端失敗（'+e.message+'），改用本機存檔','err')}
+if(!rec){const v=ls.get('rift_save_'+(AUTH.user?AUTH.user.id:gid()));try{rec=v?JSON.parse(v):null}catch(e){notice('本機存檔已損毀','err');return null}}
+if(!rec){if(manual)notice('找不到存檔');return null}try{applySave(rec)}catch(e){notice('存檔格式錯誤，無法讀取','err');return null}if(manual)notice('讀檔完成','ok');return rec}
+async function deleteSave(){const id=AUTH.user?AUTH.user.id:gid();ls.del('rift_save_'+id);try{if(AUTH.user)await net(()=>cloud().del(id))}catch(e){notice('雲端刪除失敗：'+e.message,'err');return false}resetProgress();save();notice('存檔已刪除','ok');return true}
+async function mergeGuestSave(gs){if(!AUTH.user)return;try{gs=gs||JSON.parse(ls.get('rift_save_guest')||'null')}catch(e){gs=null}let cr=null;
+try{cr=await net(()=>cloud().get(AUTH.user.id))}catch(e){notice('無法取得雲端存檔（'+e.message+'），先使用本機進度','err');try{cr=JSON.parse(ls.get('rift_save_'+AUTH.user.id)||'null')}catch(_){}}
+const m=mergeSaves(cr,gs);if(!m)return;m.playerId=AUTH.user.id;m.nickname=AUTH.user.name;m.avatar=AUTH.user.avatar||'';applySave(m);await saveGame('merge');if(cr&&gs)notice('訪客進度已合併到雲端','ok')}
+let AST=0;function autoSave(r){clearTimeout(AST);AST=setTimeout(()=>saveGame(r),700)}
+function cpSave(){if(!P||P.c==null)return;const up={};for(const k of UPK)if(P[k]!=null)up[k]=P[k];S.cp={char:P.c,zone:room>>2,level:P.lv,hp:P.hp,max:P.max,sh:P.sh,weapon:P.w,weapon2:P.w2,wl:P.wl||{},att:P.att||{},gold:P.got,mana:Math.round(P.en),up};save();autoSave('checkpoint')}
+function resumeRun(){const c=S.cp;if(!c)return;start(c.char);Object.assign(P,{hp:Math.min(c.max,c.hp),max:c.max,sh:c.sh,w:c.weapon,w2:c.weapon2,wl:{...c.wl},att:{...c.att},got:c.gold,en:c.mana});for(const k in c.up)if(c.up[k]!=null)P[k]=c.up[k];room=c.zone*4;P.lv=c.level;_en15();cpSave()}
+/* --- 自動存檔觸發：解鎖成就、買配件、關卡開始、結算／通關 --- */
+const _ul19=unlock;unlock=function(k){const had=S.ach[k];_ul19(k);if(!had)autoSave('achievement')};
+const _pi19=pickItem;pickItem=function(){const a=JSON.stringify(P&&P.att);_pi19();if(P&&JSON.stringify(P.att)!=a)cpSave()};
+const _en19=enter;enter=function(){_en19();if(C&&C.type!='hub'&&P)cpSave()};
+const _e19=end;end=function(w){if(RUN){RUN.score=Math.round(RUN.dmg/5+RUN.kills*20+RUN.gold*3+((room>>2)*2+P.lv)*100+(w?1000:0));if(RUN.score>(S.high||0))S.high=RUN.score}S.cp=null;_e19(w);save();autoSave(w?'win':'result')};
+/* --- 登入 / 登出 --- */
+async function afterLogin(){AUTH.chosen=1;const gs=buildSave(true);ls.set('rift_save_guest',JSON.stringify(gs));await mergeGuestSave(gs);menu()}
+async function doLogin(){if(AUTH.busy)return;AUTH.busy=1;try{if(CLOUD_CONFIG.DEV_MOCK_LOGIN){AUTH.user={id:'mock-player-1',name:'測試玩家',avatar:'',mock:1};ls.set('rift_user',JSON.stringify(AUTH.user));try{await afterLogin()}catch(e){notice('登入後同步失敗：'+e.message,'err')}}
+else if(SB.ok()){if(navigator.onLine===false)throw Error('目前離線');SB.signIn()}else throw Error('尚未設定雲端服務（請填入 SUPABASE_URL 與 SUPABASE_ANON_KEY）')}catch(e){AUTH.user=null;notice('登入失敗：'+e.message,'err')}AUTH.busy=0}
+async function doLogout(){AUTH.user=null;AUTH.token=null;ls.del('rift_user');ls.del('rift_token');try{const v=ls.get('rift_save_guest');if(v)applySave(JSON.parse(v));else{resetProgress();save()}}catch(e){resetProgress();save()}AUTH.chosen=0;notice('已登出','ok');menu()}
+async function initAuth(){try{const mu=ls.get('rift_user');if(mu){AUTH.user=JSON.parse(mu);AUTH.chosen=1;if(state=='menu')menu();return}
+if(SB.ok()){let u=await SB.parseHash();if(!u){const t=JSON.parse(ls.get('rift_token')||'null');if(t&&t.exp>Date.now()){AUTH.token=t.t;u=await SB.user()}}if(u){AUTH.user=u;await afterLogin()}}}catch(e){notice('登入狀態還原失敗：'+e.message,'err')}}
+addEventListener('offline',()=>notice('目前離線，進度會先存到本機','err'));addEventListener('online',()=>{notice('已恢復連線','ok');if(AUTH.dirty&&AUTH.user)saveGame('sync')});
+/* --- 開始畫面、帳號列、設定頁 --- */
+function authScreen(){state='menu';panel(`<h1 style="font-weight:400;font-size:44px;letter-spacing:.6em;margin:8vh 0 4px .6em;color:#e8dcc0;text-shadow:0 2px 14px #000">殘響</h1><p style="letter-spacing:.3em;opacity:.7">燈塔城的最後三天</p><p style="font-size:13px;opacity:.6">登入後可雲端存檔；訪客進度存在本機，之後登入可合併</p>`,[['<b style="color:#4285f4">G</b>　使用 Google 登入',doLogin],['訪客遊玩',()=>{AUTH.chosen=1;menu()}]])}
+const avatar=(u,sz)=>u&&u.avatar?`<img src="${esc(u.avatar)}" width="${sz}" height="${sz}" style="border-radius:50%;vertical-align:middle" onerror="this.outerHTML='<span style=&quot;display:inline-grid;place-items:center;width:${sz}px;height:${sz}px;border-radius:50%;background:#5d7686&quot;>${esc((u.name||'?')[0])}</span>'">`:`<span style="display:inline-grid;place-items:center;width:${sz}px;height:${sz}px;border-radius:50%;background:#5d7686;vertical-align:middle">${esc(((u&&u.name)||'訪')[0])}</span>`;
+const _m19=menu;menu=function(){if(!AUTH.chosen){state='menu';return authScreen()}_m19();if(!picked)return;const bar=document.createElement('div');bar.style.cssText='position:absolute;top:8px;right:12px;display:flex;align-items:center;gap:8px;font-size:13px';
+bar.innerHTML=AUTH.user?`${avatar(AUTH.user,28)}<span>${esc(AUTH.user.name)}</span>`:`<span style="opacity:.7">訪客</span>`;const b=document.createElement('button');b.textContent=AUTH.user?'登出':'Google 登入';b.style.cssText='min-height:30px;padding:2px 10px;font-size:12px';b.onclick=()=>AUTH.user?doLogout():doLogin();bar.append(b);ui.prepend(bar);
+if(S.cp){const rb=document.createElement('button');rb.textContent=`繼續上次進度（第 ${S.cp.zone+1}-${S.cp.level+1} 關）`;rb.onclick=resumeRun;ui.lastChild.prepend(rb)}};
+const _st19=settings;settings=function(back){_st19(back);const add=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;ui.lastChild.append(b)},info=document.createElement('p');info.innerHTML=AUTH.user?`帳號：${esc(AUTH.user.name)}（雲端存檔）`:'目前為訪客，進度存在本機';ui.insertBefore(info,ui.lastChild);
+add('手動存檔',()=>saveGame('manual',1));add('讀檔',()=>loadGame(1));add('刪除存檔',()=>panel('<h2>確定刪除存檔？</h2><p>會清除成就、核心與解鎖內容，無法復原</p>',[['確定刪除',async()=>{await deleteSave();settings(back)}],['取消',()=>settings(back)]]));add(AUTH.user?'登出':'Google 登入',()=>AUTH.user?doLogout():doLogin())};
+initAuth();
 layout();menu();requestAnimationFrame(loop);
 </script></body></html>
