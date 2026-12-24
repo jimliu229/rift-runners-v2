@@ -40,7 +40,7 @@ button{background:#17212b;border:1px solid #5d7686;border-radius:4px;box-shadow:
    alter table game_saves enable row level security;
    create policy "own save" on game_saves for all using (auth.uid()=player_id) with check (auth.uid()=player_id);
  DEV_MOCK_LOGIN：true 時「Google登入」會建立測試帳號並把雲端存檔模擬存在本機，方便先測介面；正式串接時改成 false。 */
-const CLOUD_CONFIG={SUPABASE_URL:'',SUPABASE_ANON_KEY:'',TABLE:'game_saves',REDIRECT_URL:'',DEV_MOCK_LOGIN:true};
+const CLOUD_CONFIG={SUPABASE_URL:'https://rpclarhjktlgirmuedno.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_d4UhmVww96Pp8cCBVQUz5g_N5DHPmMK',TABLE:'game_saves',REDIRECT_URL:'https://jimliu229.github.io/rift-runners-v2/',DEV_MOCK_LOGIN:false};
 const $=s=>document.querySelector(s),cv=$('#c'),g=cv.getContext('2d'),ui=$('#ui');
 /* ===== 數值資料 ===== */
 const W=720,H=360;
