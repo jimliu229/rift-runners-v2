@@ -539,7 +539,7 @@ else if(k=='grenade'){circ(0,0,r,'#6b8a3a');circ(r*.6,-r*.6,2,'#ffb02e')}else if
 /* 結算：滾輪式逐項列出 */
 function result(w){state='end';const a=RUN?RUN.ach:[],rows=[['造成傷害',Math.round(RUN?RUN.dmg:0)],['擊殺怪物',RUN?RUN.kills:0],['掉落金幣',RUN?RUN.gold:0],['獲得核心',RC],['本局分數',RUN?RUN.score||0:0],['歷史最高',S.high||0],['解鎖成就',a.length],...a.map(k=>[ACH[k][0],ACH[k][1],1])];
 panel(`<h2>${w?'裂隙封閉，任務成功！':'你倒下了'}</h2><p>抵達 ${(room>>2)+1}-${P.lv+1}</p><div id="roll" style="height:calc(100vh - 210px);min-height:130px;overflow-y:hidden;touch-action:pan-y;margin:8px auto;max-width:min(92vw,560px);-webkit-mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)"><div id="rl" style="padding:80px 0"></div></div>`,[]);
-const rl=$('#rl'),ro=$('#roll');let i=0;const iv=setInterval(()=>{if(state!='end'){clearInterval(iv);return}if(i>=rows.length){clearInterval(iv);ro.style.overflowY='auto';ro.style.webkitMaskImage=ro.style.maskImage='none';const hn=document.createElement('p');hn.textContent='可上下滑動查看，確認後再離開';ui.insertBefore(hn,ui.lastChild);for(const[t,f]of[['再來一局',()=>start(P.c)],['回主畫面',menu]]){const b=document.createElement('button');b.textContent=t;b.onclick=f;ui.lastChild.append(b)}return}
+const rl=$('#rl'),ro=$('#roll');let i=0;const iv=setInterval(()=>{if(state!='end'){clearInterval(iv);return}if(i>=rows.length){clearInterval(iv);ro.style.overflowY='auto';ro.style.webkitMaskImage=ro.style.maskImage='none';const hn=document.createElement('p');hn.textContent='可上下滑動查看，確認後再離開';ui.insertBefore(hn,ui.lastChild);for(const[t,f]of[['再來一局',()=>start(P.c)],['玩家回饋',()=>openFeedback('result')],['回主畫面',menu]]){const b=document.createElement('button');b.textContent=t;b.onclick=f;ui.lastChild.append(b)}return}
 const[n,v,isA]=rows[i++],d=document.createElement('div');d.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid #fff2;font-size:16px;opacity:0;transition:opacity .3s';d.innerHTML=isA?`<span>${ic('trophy')} ${n}</span><small>${v}</small>`:`<span>${n}</span><b>0</b>`;rl.append(d);requestAnimationFrame(()=>d.style.opacity=1);beep(700+i*40,.08,.04);
 if(!isA){const b=d.lastChild;let c=0;const st=Math.max(1,Math.ceil(v/14)),t2=setInterval(()=>{c=Math.min(v,c+st);b.textContent=c;if(c>=v)clearInterval(t2)},30)}ro.scrollTo({top:ro.scrollHeight,behavior:'smooth'})},750)}
 /* ===== 起始營地、傳送動畫、能量與掉落規則（第六版） ===== */
@@ -909,5 +909,74 @@ function flowerArt(e){const{x,y}=e,t=performance.now()/300,fl=e.flash>0;shadow(x
 const _fa26=foeArt;foeArt=function(e){if(e.t=='ape'||e.t=='flower'){e.t=='ape'?apeArt(e):flowerArt(e);if(!e.snap&&e.tm<=0&&e.y>0){g.globalAlpha=.5;dI('crown',e.x,e.y-e.r-17,11);g.globalAlpha=1}return}_fa26(e)};
 const _sc26=scene;scene=function(){_sc26();for(const b of BM)if(b.rm==C){const a=b.t<b.warn;g.save();g.translate(b.x,b.y);g.rotate(b.a);if(a){g.fillStyle=`rgba(255,60,60,${.18+.12*Math.sin(b.t*30)})`;g.fillRect(0,-9,900,18)}else{g.fillStyle='rgba(255,220,220,.9)';g.fillRect(0,-8,900,16);g.fillStyle='rgba(255,60,60,.8)';g.fillRect(0,-4,900,8)}g.restore()}};
 const _d26=draw;draw=function(){_d26();if(state=='play'&&C&&P.poison>0){g.fillStyle='#0b1220cc';g.fillRect(42,96,120,22);g.strokeStyle='#8fff8f';g.strokeRect(42,96,120,22);g.fillStyle='#8fff8f';g.beginPath();g.arc(56,107,5,0,7);g.stroke();g.font='bold 12px sans-serif';g.textAlign='left';g.fillText('中毒 '+P.poison.toFixed(1)+' 秒',68,111)}};
+/* ===== 玩家回饋與匿名遊玩統計 =====
+ 資料表 SQL（在 Supabase SQL Editor 執行一次；玩家只能新增，不能讀取任何資料）：
+ create table if not exists public.game_feedback(id uuid primary key default gen_random_uuid(),created_at timestamptz not null default now(),player_id uuid references auth.users(id) on delete set null,player_name text check(char_length(player_name)<=40),category text not null check(category in ('Bug','平衡','操作','劇情','建議','其他')),rating smallint not null check(rating between 1 and 5),message text not null check(char_length(message) between 1 and 1000),game_version text,device text,page_or_level text);
+ create table if not exists public.game_events(id uuid primary key default gen_random_uuid(),created_at timestamptz not null default now(),anonymous_id text not null check(char_length(anonymous_id)<=64),session_id text not null check(char_length(session_id)<=64),player_id uuid references auth.users(id) on delete set null,event_type text not null check(event_type in ('page_view','game_start','level_start','level_clear','death','boss_clear','game_clear','feedback_submit')),game_version text,device_type text,level text,metadata jsonb not null default '{}'::jsonb);
+ alter table public.game_feedback enable row level security; alter table public.game_events enable row level security;
+ revoke all on public.game_feedback,public.game_events from anon,authenticated; grant insert on public.game_feedback,public.game_events to anon,authenticated;
+ create policy "feedback insert only" on public.game_feedback for insert to anon,authenticated with check(player_id is null or player_id=auth.uid());
+ create policy "events insert only" on public.game_events for insert to anon,authenticated with check(player_id is null or player_id=auth.uid()); */
+const GAME_VERSION='1.0.0';
+const isUUID=v=>typeof v=='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+const rid=()=>{try{return crypto.randomUUID()}catch(e){return 'r'+Math.random().toString(36).slice(2)+Date.now().toString(36)}};
+const SESSION_ID=rid();
+function anonId(){let id=ls.get('rift_anon_id');if(!id||id.length>64){id=rid();ls.set('rift_anon_id',id)}return id}
+const devType=()=>S.mode?(S.mode=='pc'?'desktop':'mobile'):(typeof matchMedia=='function'&&matchMedia('(pointer:coarse)').matches?'mobile':'desktop');
+const curLevel=()=>{try{if(!P||!C||C.type=='hub'||state=='menu')return 'menu';return `${(room>>2)+1}-${P.lv+1}`}catch(e){return 'menu'}};
+/* 只新增（POST）。只送 apikey；登入時才附上使用者 token。 */
+async function sbInsert(table,row){if(!(CLOUD_CONFIG.SUPABASE_URL&&CLOUD_CONFIG.SUPABASE_ANON_KEY))throw Error('尚未設定雲端服務');if(navigator.onLine===false)throw Error('目前離線');
+const h={apikey:CLOUD_CONFIG.SUPABASE_ANON_KEY,'Content-Type':'application/json',Prefer:'return=minimal'};if(AUTH.token)h.Authorization='Bearer '+AUTH.token;
+const res=await fetch(`${SBU()}/rest/v1/${table}`,{method:'POST',headers:h,body:JSON.stringify(row)});if(!res.ok){let t='';try{t=(await res.text()).slice(0,160)}catch(e){}const err=Error('HTTP '+res.status);err.status=res.status;err.body=t;throw err}}
+function fbErr(e){const m=String(e&&e.message||'');if(m=='目前離線')return '目前離線，請連線後再按「重試」';if(m.startsWith('尚未設定'))return '尚未設定雲端服務';const c=e&&e.status;
+if(c==401||c==403)return AUTH.user?'權限不足或登入已過期，請重新登入後再試':'沒有寫入權限（請管理員檢查回饋資料表的權限設定）';if(c==404)return '找不到回饋資料表（請管理員先建立 game_feedback）';if(c==400||c==422)return '資料格式不符，請檢查內容後再試';if(c==409)return '重複送出，請稍後再試';if(c==429)return '送出太頻繁，請稍後再試';if(c>=500)return '伺服器暫時忙碌，請稍後再重試';return '無法連線到伺服器，請檢查網路後重試'}
+/* --- 匿名統計：失敗一律靜默，不影響遊戲 --- */
+function trackEvent(type,level,meta){try{if(S.noTrack||!(CLOUD_CONFIG.SUPABASE_URL&&CLOUD_CONFIG.SUPABASE_ANON_KEY))return Promise.resolve(false);
+const row={anonymous_id:anonId(),session_id:SESSION_ID,player_id:AUTH.user&&isUUID(AUTH.user.id)?AUTH.user.id:null,event_type:type,game_version:GAME_VERSION,device_type:devType(),level:level||curLevel(),metadata:meta||{}};
+return sbInsert('game_events',row).then(()=>true,()=>false)}catch(e){return Promise.resolve(false)}}
+let PV=0,PVb=0;function trackPV(){if(PV||PVb)return;PVb=1;trackEvent('page_view','menu',{w:innerWidth,h:innerHeight}).then(ok=>{PV=ok?1:0;PVb=0})}
+addEventListener('online',()=>{if(!PV)trackPV()});
+const _l27=launch;launch=function(){if(TR)return;trackEvent('game_start',null,{char:P.c});_l27()};
+const _rr27=resumeRun;resumeRun=function(){trackEvent('game_start',null,{char:S.cp&&S.cp.char,resume:1});_rr27()};
+const _s27=start;start=function(i){LVM=null;_s27(i)};
+const _use27=use;use=function(o){if(o=='portal'&&!C.items&&!TR)trackEvent('level_clear',curLevel(),{char:P.c});_use27(o)};
+let LVM=null;const _u27=update;update=function(dt){const pb=state=='play'?E.filter(e=>e.t=='boss'):[];_u27(dt);for(const b of pb)if(!E.includes(b)&&b.hp<=0)trackEvent('boss_clear',curLevel(),{z:b.z,rival:b.rv!=null?b.rv:undefined});
+if(state=='play'&&C&&C.type!='hub'&&M!==LVM){LVM=M;trackEvent('level_start',curLevel(),{char:P.c})}};
+const _e27=end;end=function(w){if(RUN&&!RUN.evt){RUN.evt=1;trackEvent(w?'game_clear':'death',curLevel(),w?{ending:w,char:P.c}:{kills:RUN.kills,gold:RUN.gold,char:P.c})}_e27(w)};
+/* --- 玩家回饋表單 --- */
+const FBCAT=['Bug','平衡','操作','劇情','建議','其他'];let FB=null,FBB=0;
+async function submitFeedback(d){if(FBB)return{ok:false,error:'處理中，請稍候'};const msg=String(d.message||'').trim();
+if(!FBCAT.includes(d.category))return{ok:false,v:1,error:'請選擇分類'};if(!(d.rating>=1&&d.rating<=5))return{ok:false,v:1,error:'請給 1 到 5 星'};if(!msg)return{ok:false,v:1,error:'請輸入留言'};if(msg.length>1000)return{ok:false,v:1,error:'留言最多 1000 字'};
+const name=String(d.name||'').trim().slice(0,20)||'匿名',row={player_id:AUTH.user&&isUUID(AUTH.user.id)?AUTH.user.id:null,player_name:name,category:d.category,rating:d.rating|0,message:msg,game_version:GAME_VERSION,device:devType()+' '+innerWidth+'x'+innerHeight,page_or_level:d.where||curLevel()};
+FBB=1;try{await sbInsert('game_feedback',row);trackEvent('feedback_submit',curLevel(),{category:d.category,rating:d.rating|0});return{ok:true}}catch(e){return{ok:false,error:fbErr(e)}}finally{FBB=0}}
+function openFeedback(ctx){if(FB)return;clearInput();const where=ctx=='menu'?'menu':ctx+':'+curLevel(),st={cat:'',rating:0};
+const mk=(tag,css,txt)=>{const e=document.createElement(tag);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e};
+const ov=mk('div','position:fixed;inset:0;z-index:8;background:#0b1016f7;color:#e8e4d8;overflow:auto;padding:12px max(14px,env(safe-area-inset-right)) 18px max(14px,env(safe-area-inset-left));touch-action:pan-y'),w=mk('div','max-width:560px;margin:0 auto;text-align:left;font-size:15px');ov.append(w);FB=ov;
+w.append(mk('h2','text-align:center;margin:4px 0 10px','玩家回饋'));
+w.append(mk('div','margin:8px 0 4px;opacity:.8','分類（必選）'));const chips=mk('div','display:flex;flex-wrap:wrap;gap:8px'),cb=[];
+for(const c of FBCAT){const b=mk('button','min-height:38px;padding:4px 14px',c);b.onclick=()=>{st.cat=c;paint()};chips.append(b);cb.push([c,b])}w.append(chips);
+w.append(mk('div','margin:12px 0 4px;opacity:.8','整體評價（必選）'));const stars=mk('div','display:flex;gap:6px'),sb=[];
+for(let i=1;i<=5;i++){const b=mk('button','min-height:44px;min-width:44px;padding:0;font-size:24px;line-height:1','★');b.onclick=()=>{st.rating=i;paint()};stars.append(b);sb.push([i,b])}w.append(stars);
+w.append(mk('div','margin:12px 0 4px;opacity:.8','留言（必填，最多 1000 字）'));const ta=mk('textarea','width:100%;height:120px;background:#17212b;color:#e8e4d8;border:1px solid #5d7686;border-radius:4px;padding:8px;font-size:15px;font-family:inherit;resize:vertical;box-sizing:border-box');ta.maxLength=1000;ta.placeholder='說說你遇到的問題、想法或建議…';w.append(ta);
+const cnt=mk('div','text-align:right;font-size:12px;opacity:.6','0 / 1000');w.append(cnt);ta.oninput=()=>{cnt.textContent=(ta.value||'').length+' / 1000'};
+w.append(mk('div','margin:10px 0 4px;opacity:.8',AUTH.user?'暱稱（已帶入帳號名稱，可修改）':'暱稱（可留空，將以「匿名」送出）'));const nm=mk('input','width:100%;background:#17212b;color:#e8e4d8;border:1px solid #5d7686;border-radius:4px;padding:8px;font-size:15px;box-sizing:border-box');nm.maxLength=20;nm.value=AUTH.user?String(AUTH.user.name||'').slice(0,20):'';nm.placeholder='匿名';w.append(nm);
+const msgEl=mk('div','min-height:22px;margin:10px 0 4px;font-size:14px');w.append(msgEl);
+w.append(mk('div','font-size:12px;opacity:.6;line-height:1.5','送出的內容只有開發者看得到；登入時會附上帳號 ID，訪客不附。'));
+const row=mk('div','display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px'),priv=mk('button','min-height:40px','隱私說明'),cancel=mk('button','min-height:40px','關閉'),send=mk('button','min-height:40px;border-color:#e6c46a;padding:4px 22px','送出');row.append(priv,cancel,send);w.append(row);document.body.append(ov);
+function paint(){for(const[c,b]of cb)b.style.background=st.cat==c?'#5d7686':'#17212b';for(const[i,b]of sb)b.style.color=i<=st.rating?'#ffd34d':'#5d7686'}paint();
+const close=()=>{ov.remove();FB=null;clearInput()};cancel.onclick=close;priv.onclick=()=>{close();privacyPanel(()=>openFeedback(ctx))};
+send.onclick=async()=>{if(FBB)return;send.disabled=true;send.textContent='送出中…';msgEl.style.color='#e8e4d8';msgEl.textContent='';
+const res=await submitFeedback({category:st.cat,rating:st.rating,message:ta.value,name:nm.value,where});send.disabled=false;
+if(res.ok){msgEl.style.color='#8fe0a0';msgEl.textContent='謝謝你的回饋';notice('謝謝你的回饋','ok');ta.value='';cnt.textContent='0 / 1000';st.cat='';st.rating=0;paint();send.textContent='送出'}
+else if(res.v){msgEl.style.color='#ffd08a';msgEl.textContent=res.error}else{msgEl.style.color='#ff9a9a';msgEl.textContent='送出失敗：'+res.error+'（內容已保留）';notice('回饋送出失敗：'+res.error,'err');send.textContent='重試'}}}
+/* --- 隱私說明與匿名統計開關 --- */
+function privacyPanel(back){panel('<h2>隱私與匿名統計</h2><div style="max-width:600px;margin:0 auto;text-align:left;font-size:14px;line-height:1.7"><p><b>匿名統計</b>：遊戲會用瀏覽器裡隨機產生的匿名 ID，記錄「開啟遊戲、開始遊戲、關卡開始／通關、死亡、Boss 擊敗、遊戲通關、送出回饋」等事件，用來了解哪些地方太難或容易卡關，以調整遊戲平衡。</p><p><b>不會收集</b>：姓名、Email、IP 位址與精確位置。清除瀏覽器資料即可重置匿名 ID。（雲端服務商的標準連線紀錄不在遊戲控制範圍內。）</p><p><b>玩家回饋</b>：你送出的星等、留言、暱稱與裝置類型會寫入資料庫；登入時附上帳號 ID，訪客不附。開發者以外的人無法讀取。</p></div>',[['匿名統計：'+(S.noTrack?'已關閉':'開啟中')+'（點擊切換）',()=>{S.noTrack=S.noTrack?0:1;save();privacyPanel(back)}],['返回',back]])}
+/* --- 入口按鈕：主畫面、暫停、結算（結算於上方 result 內）、設定、登入畫面 --- */
+const fbBtn=ctx=>{const b=document.createElement('button');b.textContent='玩家回饋';b.onclick=()=>openFeedback(ctx);ui.lastChild.append(b)};
+const _m27=menu;menu=function(){_m27();if(AUTH.chosen&&picked)fbBtn('menu')};
+const _pz27=paused;paused=function(){_pz27();fbBtn('pause')};
+const _st27=settings;settings=function(back){_st27(back);const b=document.createElement('button');b.textContent='隱私與匿名統計';b.onclick=()=>privacyPanel(()=>settings(back));ui.lastChild.append(b)};
+const _as27=authScreen;authScreen=function(){_as27();const b=document.createElement('button');b.textContent='隱私說明';b.onclick=()=>privacyPanel(authScreen);ui.lastChild.append(b)};
+trackPV();
 layout();menu();requestAnimationFrame(loop);
 </script></body></html>
